@@ -1,0 +1,37 @@
+name: YAXORA Deterministic Pre-Flight Check
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  structure-and-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check required deliverables exist
+        run: |
+          missing=0
+          for path in "README.md" "REQUIREMENTS.md" "SUBMISSION.md" ".env.example" "src" "data" "examples"; do
+            if [ ! -e "$path" ]; then
+              echo "::error::Missing required deliverable: $path"
+              missing=1
+            fi
+          done
+          if [ -f ".env" ]; then
+            echo "::error::Do not commit .env files with secrets. Use .env.example instead."
+            missing=1
+          fi
+          exit $missing
+
+      - name: Basic secret pattern check
+        run: |
+          if grep -rnE "(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})" --exclude-dir=.git .; then
+            echo "::error::Potential hardcoded secret detected. Remove it and use environment variables."
+            exit 1
+          fi
+          echo "No obvious hardcoded secrets found."
